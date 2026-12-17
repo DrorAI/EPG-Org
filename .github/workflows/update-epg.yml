@@ -2,6 +2,9 @@ name: Update Israeli EPG
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/update-epg.yml'
   schedule:
     - cron: '15 4 * * *'
 
