@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - '.github/workflows/update-epg.yml'
+      - 'scripts/test_fallback_sources.py'
   schedule:
     - cron: '15 4 * * *'
 
@@ -33,6 +34,11 @@ jobs:
       - name: Generate Israeli EPG
         run: npm run grab --- --sites=9tv.co.il,mako.co.il,i24news.tv,yes.co.il --output=../guide.xml --days=3 --curl
         working-directory: epg
+
+      - name: Probe alternate Israeli EPG sources
+        run: |
+          python -m pip install --disable-pip-version-check requests beautifulsoup4
+          python scripts/test_fallback_sources.py
 
       - name: Publish EPG
         run: |
