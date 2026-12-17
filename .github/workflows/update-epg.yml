@@ -1,4 +1,3 @@
-
 name: Update Israeli EPG
 
 on:
@@ -29,7 +28,7 @@ jobs:
         working-directory: epg
 
       - name: Generate Israeli EPG
-        run: npm run grab --- --sites=9tv.co.il,mako.co.il,i24news.tv,yes.co.il --output=../guide.xml --days=3
+        run: npm run grab --- --sites=9tv.co.il,mako.co.il,i24news.tv,yes.co.il --output=../guide.xml --days=3 --curl
         working-directory: epg
 
       - name: Publish EPG
