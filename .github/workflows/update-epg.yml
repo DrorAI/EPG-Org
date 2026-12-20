@@ -5,10 +5,10 @@ on:
   push:
     paths:
       - '.github/workflows/update-epg.yml'
-      - 'scripts/test_fallback_sources.py'
       - 'scripts/apply_tvg_aliases.py'
   schedule:
-    - cron: '15 4 * * *'
+    # The upstream Israeli guide is rebuilt every four hours.
+    - cron: '15 */4 * * *'
 
 permissions:
   contents: write
@@ -20,34 +20,44 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      - name: Download IPTV-org EPG
-        run: git clone --depth 1 https://github.com/iptv-org/epg.git epg
-
-      - name: Install dependencies
-        run: npm install
-        working-directory: epg
-
-      - name: Generate Israeli EPG
-        run: npm run grab --- --sites=9tv.co.il,mako.co.il,i24news.tv,yes.co.il --output=../guide.xml --days=3 --curl
-        working-directory: epg
-
-      - name: Apply playlist TVG-ID aliases
-        run: python scripts/apply_tvg_aliases.py
-
-      - name: Probe alternate Israeli EPG sources
+      - name: Download Israeli EPG source
         run: |
-          python -m pip install --disable-pip-version-check requests beautifulsoup4
-          python scripts/test_fallback_sources.py
+          set -euo pipefail
+          SOURCE_URL="https://raw.githubusercontent.com/amitu20/il-epg/main/epg.xml.gz"
+          curl --fail --location --retry 3 --retry-all-errors \
+            --connect-timeout 30 --max-time 300 \
+            "$SOURCE_URL" -o /tmp/epg.xml.gz
+          gzip -t /tmp/epg.xml.gz
+          gzip -dc /tmp/epg.xml.gz > /tmp/guide.xml
+          python - <<'PY'
+          import xml.etree.ElementTree as ET
+          path = "/tmp/guide.xml"
+          root = ET.parse(path).getroot()
+          channels = root.findall("channel")
+          programmes = root.findall("programme")
+          ids = {c.get("id") for c in channels}
+          counts = {}
+          for p in programmes:
+              counts[p.get("channel")] = counts.get(p.get("channel"), 0) + 1
+          if len(channels) < 150 or len(programmes) < 10000:
+              raise SystemExit(
+                  f"Source guide looks incomplete: {len(channels)} channels, "
+                  f"{len(programmes)} programmes"
+              )
+          for required in ("tm225", "tm81"):
+              if required not in ids or counts.get(required, 0) == 0:
+                  raise SystemExit(f"Required source channel {required} is missing or empty")
+          print(f"Validated source: {len(channels)} channels, {len(programmes)} programmes")
+          PY
+          mv /tmp/guide.xml guide.xml
+
+      - name: Apply provider playlist aliases
+        run: python scripts/apply_tvg_aliases.py
 
       - name: Publish EPG
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add guide.xml
-          git commit -m "Update Israeli EPG" || exit 0
+          git commit -m "Update Israeli EPG from primary source" || exit 0
           git push
