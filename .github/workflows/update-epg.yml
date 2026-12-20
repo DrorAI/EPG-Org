@@ -10,6 +10,10 @@ on:
     # The upstream Israeli guide is rebuilt every four hours.
     - cron: '15 */4 * * *'
 
+concurrency:
+  group: israel-epg-update
+  cancel-in-progress: true
+
 permissions:
   contents: write
 
