@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/update-epg.yml'
       - 'scripts/test_fallback_sources.py'
+      - 'scripts/apply_tvg_aliases.py'
   schedule:
     - cron: '15 4 * * *'
 
@@ -34,6 +35,9 @@ jobs:
       - name: Generate Israeli EPG
         run: npm run grab --- --sites=9tv.co.il,mako.co.il,i24news.tv,yes.co.il --output=../guide.xml --days=3 --curl
         working-directory: epg
+
+      - name: Apply playlist TVG-ID aliases
+        run: python scripts/apply_tvg_aliases.py
 
       - name: Probe alternate Israeli EPG sources
         run: |
