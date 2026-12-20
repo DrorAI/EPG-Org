@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Add the user's playlist TVG-ID aliases to the downloaded Israeli XMLTV guide.
+"""Add provider playlist TVG-ID aliases to the IPTV-EPG.org Israel guide.
 
-The source guide is fetched from amitu20/il-epg. Its native channel IDs are
-kept intact; only the two provider-specific playlist aliases are added.
+The source guide's native channel IDs are preserved. Provider-specific
+playlist IDs are added as aliases with mirrored programme records.
 """
 import copy
 import xml.etree.ElementTree as ET
@@ -10,11 +10,11 @@ from pathlib import Path
 
 GUIDE = Path("guide.xml")
 
-# Playlist tvg-id -> channel ID in amitu20/il-epg/epg.xml.
+# Playlist tvg-id -> channel ID in IPTV-EPG.org epg-il.xml.
 # These mappings preserve the user's explicit provider-specific meanings.
 ALIASES = {
-    "KABBALA": "tm225",  # מכאן / Makan
-    "GTV": "tm81",       # yes TV Drama (provider-specific playlist ID)
+    "KABBALA": "מכאן.il",       # Makan
+    "GTV": "yesTVDRAMA.il",     # yes TV Drama (provider-specific playlist ID)
 }
 
 tree = ET.parse(GUIDE)
@@ -33,7 +33,6 @@ for alias_id, source_id in ALIASES.items():
             f"Source channel {source_id} has no programmes; refusing empty alias {alias_id}"
         )
 
-    # Remove an old definition and its programme records before rebuilding it.
     existing = channels.get(alias_id)
     if existing is not None:
         root.remove(existing)
