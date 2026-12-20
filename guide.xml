@@ -179,7 +179,7 @@
 <channel id="YSAH"><display-name>iTV Shkufit History RUS</display-name></channel>
 <channel id="YSAT"><display-name>yes Docu HD</display-name></channel>
 <channel id="YSAU"><display-name>yes Israeli Cinema HD</display-name></channel>
-<programme start="20261218222500 +0000" stop="20261218225500 +0000" channel="he"><title lang="he">שיחת נפש</title><image>https://cdn.i24news.tv/uploads/90/e4/77/ae/8b/92/9c/4a/e2/87/e7/31/6c/51/c0/44/90e477ae8b929c4ae287e7316c51c044.jpg</image></programme>
+<channel id="KABBALA"><display-name>Makan</display-name></channel><channel id="GTV"><display-name>yes TV Drama</display-name></channel><programme start="20261218222500 +0000" stop="20261218225500 +0000" channel="he"><title lang="he">שיחת נפש</title><image>https://cdn.i24news.tv/uploads/90/e4/77/ae/8b/92/9c/4a/e2/87/e7/31/6c/51/c0/44/90e477ae8b929c4ae287e7316c51c044.jpg</image></programme>
 <programme start="20261218225500 +0000" stop="20261218234000 +0000" channel="he"><title lang="he">תוכנית הלילה עם דניאל רוט אבנרי</title><image>https://cdn.i24news.tv/uploads/28/67/39/a5/61/cc/15/7a/ed/77/6e/d3/3a/c4/7e/a6/286739a561cc157aed776ed33ac47ea6.jpg</image></programme>
 <programme start="20261218234000 +0000" stop="20261219001000 +0000" channel="he"><title lang="he">שיחת נפש</title><image>https://cdn.i24news.tv/uploads/90/e4/77/ae/8b/92/9c/4a/e2/87/e7/31/6c/51/c0/44/90e477ae8b929c4ae287e7316c51c044.jpg</image></programme>
 <programme start="20261219001000 +0000" stop="20261219005500 +0000" channel="he"><title lang="he">תוכנית הלילה עם דניאל רוט אבנרי</title><image>https://cdn.i24news.tv/uploads/28/67/39/a5/61/cc/15/7a/ed/77/6e/d3/3a/c4/7e/a6/286739a561cc157aed776ed33ac47ea6.jpg</image></programme>
