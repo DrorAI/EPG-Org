@@ -7,7 +7,7 @@ on:
       - '.github/workflows/update-epg.yml'
       - 'scripts/apply_tvg_aliases.py'
   schedule:
-    # The upstream Israeli guide is rebuilt every four hours.
+    # IPTV-EPG.org Israel guide is refreshed regularly.
     - cron: '15 */4 * * *'
 
 concurrency:
@@ -27,12 +27,12 @@ jobs:
       - name: Download Israeli EPG source
         run: |
           set -euo pipefail
-          SOURCE_URL="https://raw.githubusercontent.com/amitu20/il-epg/main/epg.xml.gz"
+          SOURCE_URL="https://iptv-epg.org/files/epg-il.xml.gz"
           curl --fail --location --retry 3 --retry-all-errors \
             --connect-timeout 30 --max-time 300 \
-            "$SOURCE_URL" -o /tmp/epg.xml.gz
-          gzip -t /tmp/epg.xml.gz
-          gzip -dc /tmp/epg.xml.gz > /tmp/guide.xml
+            "$SOURCE_URL" -o /tmp/epg-il.xml.gz
+          gzip -t /tmp/epg-il.xml.gz
+          gzip -dc /tmp/epg-il.xml.gz > /tmp/guide.xml
           python - <<'PY'
           import xml.etree.ElementTree as ET
           path = "/tmp/guide.xml"
@@ -43,12 +43,12 @@ jobs:
           counts = {}
           for p in programmes:
               counts[p.get("channel")] = counts.get(p.get("channel"), 0) + 1
-          if len(channels) < 150 or len(programmes) < 10000:
+          if len(channels) < 100 or len(programmes) < 10000:
               raise SystemExit(
                   f"Source guide looks incomplete: {len(channels)} channels, "
                   f"{len(programmes)} programmes"
               )
-          for required in ("tm225", "tm81"):
+          for required in ("מכאן.il", "yesTVDRAMA.il"):
               if required not in ids or counts.get(required, 0) == 0:
                   raise SystemExit(f"Required source channel {required} is missing or empty")
           print(f"Validated source: {len(channels)} channels, {len(programmes)} programmes")
@@ -63,5 +63,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add guide.xml
-          git commit -m "Update Israeli EPG from primary source" || exit 0
+          git commit -m "Update Israeli EPG from IPTV-EPG.org" || exit 0
           git push
