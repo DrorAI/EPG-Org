@@ -7,7 +7,6 @@ on:
       - '.github/workflows/update-epg.yml'
       - 'scripts/apply_tvg_aliases.py'
   schedule:
-    # IPTV-EPG.org Israel guide is refreshed regularly.
     - cron: '15 */4 * * *'
 
 concurrency:
@@ -24,36 +23,122 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download Israeli EPG source
+      - name: Download and merge Israeli EPG sources
         run: |
           set -euo pipefail
-          SOURCE_URL="https://iptv-epg.org/files/epg-il.xml.gz"
-          curl --fail --location --retry 3 --retry-all-errors \
-            --connect-timeout 30 --max-time 300 \
-            "$SOURCE_URL" -o /tmp/epg-il.xml.gz
-          gzip -t /tmp/epg-il.xml.gz
-          gzip -dc /tmp/epg-il.xml.gz > /tmp/guide.xml
+
+          mkdir -p /tmp/epg-sources
+
+          download_source() {
+            local name="$1"
+            local url="$2"
+            echo "Downloading $name: $url"
+            curl --fail --location --retry 3 --retry-all-errors \
+              --connect-timeout 30 --max-time 300 \
+              "$url" -o "/tmp/epg-sources/$name.xml.gz"
+            gzip -t "/tmp/epg-sources/$name.xml.gz"
+            gzip -dc "/tmp/epg-sources/$name.xml.gz" > "/tmp/epg-sources/$name.xml"
+          }
+
+          # Source order defines precedence: the first source wins on conflicts.
+          download_source primary "https://iptv-epg.org/files/epg-il.xml.gz"
+          download_source open_epg "https://www.open-epg.com/files/israel.xml.gz"
+          download_source epgshare "http://epgshare01.online/epgshare01/epg_ripper_IL1.xml.gz"
+
           python - <<'PY'
+          import copy
           import xml.etree.ElementTree as ET
-          path = "/tmp/guide.xml"
-          root = ET.parse(path).getroot()
-          channels = root.findall("channel")
-          programmes = root.findall("programme")
-          ids = {c.get("id") for c in channels}
-          counts = {}
-          for p in programmes:
-              counts[p.get("channel")] = counts.get(p.get("channel"), 0) + 1
-          if len(channels) < 100 or len(programmes) < 10000:
-              raise SystemExit(
-                  f"Source guide looks incomplete: {len(channels)} channels, "
-                  f"{len(programmes)} programmes"
+          from pathlib import Path
+
+          sources = [
+              ("IPTV-EPG.org (primary)", Path("/tmp/epg-sources/primary.xml"), True),
+              ("Open-EPG (secondary)", Path("/tmp/epg-sources/open_epg.xml"), False),
+              ("EPGShare (secondary)", Path("/tmp/epg-sources/epgshare.xml"), False),
+          ]
+
+          merged = ET.Element("tv", {"generator-info-name": "DrorAI Israeli EPG multi-source"})
+          channel_by_id = {}
+          programme_keys = set()
+          stats = []
+
+          for label, path, is_primary in sources:
+              root = ET.parse(path).getroot()
+              channels = root.findall("channel")
+              programmes = root.findall("programme")
+              if is_primary and (len(channels) < 100 or len(programmes) < 10000):
+                  raise SystemExit(
+                      f"{label} looks incomplete: {len(channels)} channels, "
+                      f"{len(programmes)} programmes"
+                  )
+              if not channels or not programmes:
+                  raise SystemExit(f"{label} is empty; refusing to publish")
+
+              added_channels = 0
+              added_programmes = 0
+
+              for channel in channels:
+                  channel_id = channel.get("id")
+                  if not channel_id:
+                      continue
+                  if channel_id not in channel_by_id:
+                      cloned = copy.deepcopy(channel)
+                      merged.append(cloned)
+                      channel_by_id[channel_id] = cloned
+                      added_channels += 1
+
+              for programme in programmes:
+                  channel_id = programme.get("channel")
+                  start = programme.get("start")
+                  stop = programme.get("stop")
+                  if not channel_id or not start or not stop:
+                      continue
+                  # Keep the first source's version for the same channel/time slot.
+                  key = (channel_id, start, stop)
+                  if key in programme_keys:
+                      continue
+                  cloned = copy.deepcopy(programme)
+                  merged.append(cloned)
+                  programme_keys.add(key)
+                  added_programmes += 1
+
+              stats.append((label, len(channels), len(programmes),
+                            added_channels, added_programmes))
+
+          # Keep the output deterministic and readable.
+          ET.indent(merged, space="  ")
+          ET.ElementTree(merged).write(
+              "guide.xml", encoding="UTF-8", xml_declaration=True
+          )
+
+          for label, src_channels, src_programmes, new_channels, new_programmes in stats:
+              print(
+                  f"{label}: source={src_channels} channels/{src_programmes} programmes; "
+                  f"added={new_channels} channels/{new_programmes} programmes"
               )
+
+          total_channels = len(merged.findall("channel"))
+          total_programmes = len(merged.findall("programme"))
+          if total_channels < 100 or total_programmes < 10000:
+              raise SystemExit(
+                  f"Merged guide looks incomplete: {total_channels} channels, "
+                  f"{total_programmes} programmes"
+              )
+
+          ids = {c.get("id") for c in merged.findall("channel")}
+          counts = {}
+          for p in merged.findall("programme"):
+              counts[p.get("channel")] = counts.get(p.get("channel"), 0) + 1
           for required in ("מכאן.il", "yesTVDRAMA.il"):
               if required not in ids or counts.get(required, 0) == 0:
-                  raise SystemExit(f"Required source channel {required} is missing or empty")
-          print(f"Validated source: {len(channels)} channels, {len(programmes)} programmes")
+                  raise SystemExit(
+                      f"Required primary channel {required} is missing or empty"
+                  )
+
+          print(
+              f"Merged guide validated: {total_channels} channels, "
+              f"{total_programmes} programmes"
+          )
           PY
-          mv /tmp/guide.xml guide.xml
 
       - name: Apply provider playlist aliases
         run: python scripts/apply_tvg_aliases.py
@@ -63,5 +148,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add guide.xml
-          git commit -m "Update Israeli EPG from IPTV-EPG.org" || exit 0
+          git commit -m "Update Israeli EPG from three sources" || exit 0
           git push
